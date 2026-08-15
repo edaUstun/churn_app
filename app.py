@@ -15,6 +15,7 @@ reference date. Model target (Week 2 Objective 2): >=75% recall, with a
 import pickle
 import pandas as pd
 import streamlit as st
+import db_ops as db
 
 st.set_page_config(page_title="Dealership Churn Risk", page_icon=None, layout="centered")
 
@@ -56,7 +57,7 @@ if "reminder_sent" not in st.session_state:
     st.session_state.reminder_sent = {}
 
 # ---------- Sidebar navigation ----------
-page = st.sidebar.radio("Go to", ["Customer lookup", "Manager dashboard"])
+page = st.sidebar.radio("Go to", ["Customer lookup", "Manager dashboard", "Manage records"])
 st.sidebar.markdown("---")
 st.sidebar.caption(
     f"Model recall: {bundle['recall']:.0%} "
@@ -121,7 +122,7 @@ if page == "Customer lookup":
 # =========================================================
 # SCREEN 3: Manager dashboard
 # =========================================================
-else:
+elif page == "Manager dashboard":
     st.title("At-risk customers")
 
     counts = df["risk_bucket"].value_counts()
@@ -161,4 +162,121 @@ else:
     st.caption(
         "Select a customer ID above, then use Customer lookup in the sidebar "
         "to view their full risk breakdown and send a reminder."
+    )
+
+# =========================================================
+# SCREEN 4: Manage Records (CRUD against Week 4 schema)
+# =========================================================
+else:
+    st.title("Manage records")
+    st.caption("Create, read, update, and delete against the normalized Week 4 schema "
+               "(customers_raw.csv, service_visits.csv). Changes here do not retrain the "
+               "model automatically -- see the note at the bottom of this page.")
+
+    entity = st.radio("Entity", ["Customer", "Service Visit"], horizontal=True)
+
+    if entity == "Customer":
+        tab_create, tab_view, tab_update, tab_delete = st.tabs(
+            ["Create", "View", "Update warranty", "Delete"]
+        )
+
+        with tab_create:
+            st.subheader("Create customer")
+            new_id = st.text_input("New customer ID", key="c_create_id")
+            new_make = st.selectbox("Car make", ["Honda", "Toyota", "Ford", "Chevrolet", "Nissan"])
+            new_purchase = st.date_input("Purchase date", key="c_create_date")
+            if st.button("Create customer"):
+                try:
+                    row = db.create_customer(new_id, new_make, str(new_purchase))
+                    st.success(f"Created {new_id}. Warranty expires {row['warranty_expiry']}.")
+                except ValueError as e:
+                    st.error(str(e))
+
+        with tab_view:
+            st.subheader("View customer")
+            view_id = st.text_input("Customer ID to view", key="c_view_id")
+            if st.button("Look up"):
+                row = db.read_customer(view_id)
+                if row is None:
+                    st.error("Not found.")
+                else:
+                    st.write(row)
+                    st.dataframe(db.read_visits(view_id), hide_index=True)
+
+        with tab_update:
+            st.subheader("Update warranty expiry")
+            upd_id = st.text_input("Customer ID to update", key="c_upd_id")
+            new_expiry = st.date_input("New warranty expiry date", key="c_upd_date")
+            if st.button("Update warranty"):
+                try:
+                    row = db.update_customer_warranty(upd_id, str(new_expiry))
+                    st.success(f"Updated {upd_id}. New warranty_expiry: {row['warranty_expiry']}.")
+                except ValueError as e:
+                    st.error(str(e))
+
+        with tab_delete:
+            st.subheader("Delete customer")
+            st.caption("This cascades to delete all of this customer's service visits.")
+            del_id = st.text_input("Customer ID to delete", key="c_del_id")
+            confirm = st.checkbox("I understand this cannot be undone")
+            if st.button("Delete customer", disabled=not confirm):
+                try:
+                    n = db.delete_customer(del_id)
+                    st.success(f"Deleted {del_id} and {n} associated visit(s).")
+                except ValueError as e:
+                    st.error(str(e))
+
+    else:
+        tab_create, tab_view, tab_update, tab_delete = st.tabs(
+            ["Create", "View", "Update", "Delete"]
+        )
+
+        with tab_create:
+            st.subheader("Create service visit")
+            v_cust = st.text_input("Customer ID", key="v_create_cust")
+            v_date = st.date_input("Visit date", key="v_create_date")
+            v_amount = st.number_input("Amount ($)", min_value=0.0, step=5.0)
+            v_type = st.selectbox("Service type", ["Oil Change", "Tire Rotation", "Brake Service", "Inspection", "General Repair"])
+            if st.button("Create visit"):
+                try:
+                    row = db.create_visit(v_cust, str(v_date), v_amount, v_type)
+                    st.success(f"Created visit {row['visit_id']} for {v_cust}.")
+                except ValueError as e:
+                    st.error(str(e))
+
+        with tab_view:
+            st.subheader("View visits for a customer")
+            view_cust = st.text_input("Customer ID", key="v_view_cust")
+            if st.button("Show visits"):
+                st.dataframe(db.read_visits(view_cust), hide_index=True)
+
+        with tab_update:
+            st.subheader("Update a visit")
+            upd_visit_id = st.text_input("Visit ID (e.g., V-000123)", key="v_upd_id")
+            upd_amount = st.number_input("New amount ($)", min_value=0.0, step=5.0, key="v_upd_amount")
+            if st.button("Update visit"):
+                try:
+                    row = db.update_visit(upd_visit_id, amount=upd_amount)
+                    st.success(f"Updated {upd_visit_id}. New amount: ${row['amount']}.")
+                except ValueError as e:
+                    st.error(str(e))
+
+        with tab_delete:
+            st.subheader("Delete a visit")
+            st.caption("Use this to correct duplicate or erroneous entries.")
+            del_visit_id = st.text_input("Visit ID to delete", key="v_del_id")
+            if st.button("Delete visit"):
+                try:
+                    db.delete_visit(del_visit_id)
+                    st.success(f"Deleted {del_visit_id}.")
+                except ValueError as e:
+                    st.error(str(e))
+
+    st.divider()
+    st.info(
+        "Note: risk scores shown on the Customer Lookup and Manager Dashboard screens "
+        "are computed from customers.csv, which is refreshed by re-running "
+        "aggregate_features.py after data changes. This prototype does not auto-recompute "
+        "on every edit -- documented as a known limitation in the Prototype v1 build-vs-design "
+        "comparison."
     )
