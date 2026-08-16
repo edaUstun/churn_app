@@ -1,12 +1,4 @@
 """
-Generates the RAW, normalized data described in the Week 4 Data Schema
-(Discussion 4): a Customer table and a separate ServiceVisit table, linked
-one-to-many by customer_id. This replaces the earlier flat/pre-aggregated
-customers.csv with the actual normalized source tables -- aggregation into
-model-ready features now happens as its own explicit SQL step
-(aggregate_features.py), matching the "SQL and Excel for data cleaning and
-churn-risk feature engineering" step described in the Week 1/2 Milestones.
-
 Tables produced:
   customers_raw.csv   -- customer_id, car_make, purchase_date, warranty_expiry
   service_visits.csv  -- visit_id, customer_id (FK), visit_date, amount, service_type
@@ -41,9 +33,7 @@ for i in range(N):
         "warranty_expiry": warranty_expiry.date().isoformat(),
     })
 
-    # latent loyalty drives how many visits and how recent the last one is --
-    # this lives only in the generator, never stored as a column, so the
-    # model has to learn it indirectly from ServiceVisit rows (no leakage).
+
     loyalty = np.random.beta(2, 2)
     if warranty_expired:
         loyalty -= 0.25

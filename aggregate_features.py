@@ -24,9 +24,7 @@ conn = sqlite3.connect(":memory:")
 customers_raw.to_sql("customers", conn, index=False)
 visits.to_sql("service_visits", conn, index=False)
 
-# Real SQL aggregation: recency (days since last visit), frequency (visit
-# count), and monetary (average spend) -- the RFM-style features validated
-# as an industry-standard practice in Discussion 3 (Bagul et al., 2021).
+
 query = f"""
 SELECT
     c.customer_id,
@@ -44,9 +42,6 @@ GROUP BY c.customer_id, c.car_make, c.purchase_date, c.warranty_expiry
 df = pd.read_sql_query(query, conn)
 conn.close()
 
-# Churn label: probabilistic FUTURE outcome (kept out of the SQL step on
-# purpose -- in a real system this would come from a later time window,
-# not from the same aggregation that produces the predictive features).
 np.random.seed(42)
 loyalty_proxy = 1 - (df["days_since_last_service"] / df["days_since_last_service"].max())
 logit = (
