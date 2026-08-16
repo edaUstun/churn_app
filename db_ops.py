@@ -5,12 +5,7 @@ Operates directly on the source-of-truth tables:
   customers_raw.csv   -- Customer entity
   service_visits.csv  -- ServiceVisit entity (FK: customer_id)
 
-These are the tables defended in Discussion 4 / Week 4 Milestone. The
-derived customers.csv (aggregated features + churn labels) and model.pkl
-are NOT edited directly here -- they are refreshed by re-running
-aggregate_features.py after a change, matching the "logical entity, not
-a stored table" design decision documented in the Week 4 Milestone for
-ChurnPrediction.
+
 """
 
 import pandas as pd

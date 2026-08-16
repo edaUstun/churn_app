@@ -1,7 +1,4 @@
 """
-Post-Warranty Customer Churn Prediction -- Streamlit prototype
-Capstone: IT-599, Eda Ustun
-
 Implements the three core screens validated in the Week 3 wireframes:
   1. Customer Lookup
   2. Risk Score screen
@@ -65,9 +62,7 @@ st.sidebar.caption(
 )
 st.sidebar.caption("Churn rule: no service visit in the last 12 months")
 
-# =========================================================
 # SCREEN 1 + 2: Customer lookup and risk score
-# =========================================================
 if page == "Customer lookup":
     st.title("Customer churn lookup")
 
@@ -119,9 +114,7 @@ if page == "Customer lookup":
             if st.session_state.reminder_sent.get(cust_id):
                 st.success(f"Reminder sent to {cust_id} (simulated -- no live SMS/email integration in this prototype, per Week 2 scope).")
 
-# =========================================================
 # SCREEN 3: Manager dashboard
-# =========================================================
 elif page == "Manager dashboard":
     st.title("At-risk customers")
 
@@ -164,9 +157,7 @@ elif page == "Manager dashboard":
         "to view their full risk breakdown and send a reminder."
     )
 
-# =========================================================
 # SCREEN 4: Manage Records (CRUD against Week 4 schema)
-# =========================================================
 else:
     st.title("Manage records")
     st.caption("Create, read, update, and delete against the normalized Week 4 schema "

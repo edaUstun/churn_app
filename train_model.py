@@ -12,8 +12,6 @@ from sklearn.metrics import recall_score, precision_score, accuracy_score
 
 df = pd.read_csv("customers.csv")
 
-# Feature engineering (mirrors the Week 2 Scope Definition acceptance criteria:
-# at least 3 engineered churn-risk features)
 df["warranty_expired"] = df["warranty_expired"].astype(int)
 features = ["days_since_last_service", "total_visits", "avg_spend", "warranty_expired"]
 X = df[features]
@@ -28,9 +26,7 @@ model = RandomForestClassifier(
 )
 model.fit(X_train, y_train)
 
-# Lower the decision threshold below the default 0.5 to prioritize recall over
-# precision, per the Week 2 rationale: a missed churner (false negative) is more
-# costly than an unnecessary reminder (false positive).
+
 probs = model.predict_proba(X_test)[:, 1]
 threshold = 0.35
 y_pred = (probs >= threshold).astype(int)
