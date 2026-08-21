@@ -1,4 +1,7 @@
 """
+Post-Warranty Customer Churn Prediction -- Streamlit prototype
+Capstone: IT-599, Eda Ustun
+
 Implements the three core screens validated in the Week 3 wireframes:
   1. Customer Lookup
   2. Risk Score screen
@@ -15,6 +18,29 @@ import streamlit as st
 import db_ops as db
 
 st.set_page_config(page_title="Dealership Churn Risk", page_icon=None, layout="centered")
+
+# ---------- Access control (Prototype v2) ----------
+# Addresses the top risk identified in Discussion 6: the app previously had no
+# login requirement on its public URL. This is a lightweight gate appropriate
+# for a single-role prototype (OWASP Foundation, 2010) -- it is not a
+# production-grade identity system, but it closes the "anyone with the link"
+# gap while keeping friction minimal for the one Service Manager role.
+APP_PASSWORD = st.secrets.get("app_password", "changeme") if hasattr(st, "secrets") else "changeme"
+
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
+
+if not st.session_state.authenticated:
+    st.title("Dealership Churn Risk -- Sign in")
+    st.caption("Service Manager access only. Contact your administrator for the password.")
+    entered = st.text_input("Password", type="password")
+    if st.button("Sign in"):
+        if entered == APP_PASSWORD:
+            st.session_state.authenticated = True
+            st.rerun()
+        else:
+            st.error("Incorrect password.")
+    st.stop()
 
 # ---------- Load data + model ----------
 @st.cache_data
@@ -56,13 +82,19 @@ if "reminder_sent" not in st.session_state:
 # ---------- Sidebar navigation ----------
 page = st.sidebar.radio("Go to", ["Customer lookup", "Manager dashboard", "Manage records"])
 st.sidebar.markdown("---")
+if st.sidebar.button("Sign out"):
+    st.session_state.authenticated = False
+    st.rerun()
+st.sidebar.markdown("---")
 st.sidebar.caption(
     f"Model recall: {bundle['recall']:.0%} "
     f"(target >= 75%)  \nPrecision: {bundle['precision']:.0%}"
 )
 st.sidebar.caption("Churn rule: no service visit in the last 12 months")
 
+# =========================================================
 # SCREEN 1 + 2: Customer lookup and risk score
+# =========================================================
 if page == "Customer lookup":
     st.title("Customer churn lookup")
 
@@ -114,7 +146,9 @@ if page == "Customer lookup":
             if st.session_state.reminder_sent.get(cust_id):
                 st.success(f"Reminder sent to {cust_id} (simulated -- no live SMS/email integration in this prototype, per Week 2 scope).")
 
+# =========================================================
 # SCREEN 3: Manager dashboard
+# =========================================================
 elif page == "Manager dashboard":
     st.title("At-risk customers")
 
@@ -157,7 +191,9 @@ elif page == "Manager dashboard":
         "to view their full risk breakdown and send a reminder."
     )
 
+# =========================================================
 # SCREEN 4: Manage Records (CRUD against Week 4 schema)
+# =========================================================
 else:
     st.title("Manage records")
     st.caption("Create, read, update, and delete against the normalized Week 4 schema "
@@ -177,11 +213,19 @@ else:
             new_make = st.selectbox("Car make", ["Honda", "Toyota", "Ford", "Chevrolet", "Nissan"])
             new_purchase = st.date_input("Purchase date", key="c_create_date")
             if st.button("Create customer"):
-                try:
-                    row = db.create_customer(new_id, new_make, str(new_purchase))
-                    st.success(f"Created {new_id}. Warranty expires {row['warranty_expiry']}.")
-                except ValueError as e:
-                    st.error(str(e))
+                # Server-side input validation (OWASP Foundation, 2010): reject
+                # malformed IDs before they ever reach the CSV, rather than
+                # relying on the UI alone to prevent bad data.
+                if not new_id or not new_id.strip():
+                    st.error("Customer ID cannot be empty.")
+                elif not new_id.strip().upper().startswith("CUST-"):
+                    st.error("Customer ID must follow the format CUST-##### (e.g., CUST-10432).")
+                else:
+                    try:
+                        row = db.create_customer(new_id.strip(), new_make, str(new_purchase))
+                        st.success(f"Created {new_id}. Warranty expires {row['warranty_expiry']}.")
+                    except ValueError as e:
+                        st.error(str(e))
 
         with tab_view:
             st.subheader("View customer")
@@ -229,11 +273,16 @@ else:
             v_amount = st.number_input("Amount ($)", min_value=0.0, step=5.0)
             v_type = st.selectbox("Service type", ["Oil Change", "Tire Rotation", "Brake Service", "Inspection", "General Repair"])
             if st.button("Create visit"):
-                try:
-                    row = db.create_visit(v_cust, str(v_date), v_amount, v_type)
-                    st.success(f"Created visit {row['visit_id']} for {v_cust}.")
-                except ValueError as e:
-                    st.error(str(e))
+                if not v_cust or not v_cust.strip():
+                    st.error("Customer ID cannot be empty.")
+                elif v_amount <= 0:
+                    st.error("Amount must be greater than $0.")
+                else:
+                    try:
+                        row = db.create_visit(v_cust.strip(), str(v_date), v_amount, v_type)
+                        st.success(f"Created visit {row['visit_id']} for {v_cust}.")
+                    except ValueError as e:
+                        st.error(str(e))
 
         with tab_view:
             st.subheader("View visits for a customer")

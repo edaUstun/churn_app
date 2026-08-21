@@ -43,6 +43,25 @@ enough to try it immediately.
 - **Discussion 3 (RFM)** and **Week 2 KPIs** (>=75% recall, 60-day lead time)
   are still the model's targets -- the pipeline changed, the goals did not.
 
+## Security controls (Prototype v2, Week 6)
+
+- **Access control**: the app requires a password before any screen is shown
+  (`app.py`). This directly addresses the top risk identified in Discussion 6
+  -- an unauthenticated public URL that anyone could use to edit or delete
+  real data. To run locally, create `.streamlit/secrets.toml` with:
+  ```toml
+  app_password = "your-chosen-password"
+  ```
+  If no secrets file is present, the app falls back to a default password
+  (`changeme`) -- change this before deploying publicly.
+- **Input validation**: Create forms reject empty or malformed customer IDs
+  and non-positive visit amounts server-side, before any data is written,
+  per OWASP Foundation (2010) guidance that client-side checks alone are not
+  a security control.
+- **Forensic readiness**: every Create, Update, and Delete operation is
+  appended to `audit_log.csv` with a timestamp, operation type, entity, and
+  record ID (see `db_ops.py`, `_log_action`).
+
 ## Deploy for free (Streamlit Community Cloud)
 
 1. Push this folder to a public GitHub repository.
